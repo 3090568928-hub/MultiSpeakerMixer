@@ -1,16 +1,51 @@
-﻿# MultiSpeakerMixer
+﻿# 多 USB 音箱零延迟混音控制台（MultiSpeakerMixer）
 
-**Zero-latency mixing console for many USB speakers on one Windows PC.**
-**一台 Windows 电脑驱动多只 USB 音箱的零延迟混音控制台。**
+> 配合 VB-Audio Matrix 实现多只 USB 音箱锁步总控、LUT 响度校准与延迟对齐。
 
-![platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4)
-![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
-![deps](https://img.shields.io/badge/runtime%20deps-Pillow%20only-34d399)
-![license](https://img.shields.io/badge/license-MIT-lightgrey)
+[![CI](https://github.com/3090568928-hub/MultiSpeakerMixer/actions/workflows/ci.yml/badge.svg)](https://github.com/3090568928-hub/MultiSpeakerMixer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-475569)](LICENSE)
 
-English | [中文](#中文说明)
+## 核心能力
+
+- **全数字双层音量控制**：经 [VB-Audio Matrix](https://vb-audio.com/Matrix/)（需另行从官网安装）同步数字总控增益（采样级锁步联动），并通过 CoreAudio 独立调节各 USB 音箱硬件音量，消除模拟共地底噪。
+- **单箱 LUT 响度校准**：支持百分比到 dB 的映射表、精确逆查及保序回归平滑（pool-adjacent-violators），内置扫描向导与命令行校准工具（`app.lut_calibrator`）。
+- **0.5 ms 精度延迟对齐与独听**：逐路调节 `0–250 ms` 输出延迟、一键归一化并开机自动恢复；支持单轨 Solo / A-B 对比与 Matrix 配置热切（`config/profiles.json`）。
+- **无焦点分层音量浮窗与深蓝灰控制台**：纯 Win32 + Pillow 实现 32 位预乘 Alpha、4 倍超采样、鼠标穿透的 Fluent 音量浮窗，无 tkinter 依赖；控制台关窗即退、零常驻。
+
+## 快速开始
+
+先从 [VB-Audio Matrix](https://vb-audio.com/Matrix/) 官网安装引擎（本仓库不含任何第三方二进制），将虚拟输入 `VAIO1` 路由至各 USB 音箱槽位，启用 VBAN 文本命令（默认 `127.0.0.1:6980`）：
+
+```powershell
+git clone https://github.com/3090568928-hub/MultiSpeakerMixer.git
+cd MultiSpeakerMixer
+
+# 预览安装与注册用户级登录自启（浮窗 + 同步守护）
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -DryRun
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -RegisterStartup
+
+# 打开控制台或执行命令行校准与延迟对齐
+.\launch_console.cmd
+python -m app.lut_calibrator capture --device left --write
+python -m app.delay_tuner --set desk=42.5 --normalize --save
+python -m app.volume_sync --watch --boot-restart
+```
+
+## 设计原则与安全边界
+
+- **严格回环鉴权**：控制台仅绑定 `127.0.0.1` 随机端口，强制校验随机 `X-UI-Token`、`Host` 白名单、`Origin` / `Sec-Fetch-Site` 与严格 CSP（含脚本 nonce）。
+- **VBAN 注入防护**：`matrix.vban_host` 限定本机回环，全部命令构造器严格校验槽位名、声道号与路径，杜绝 `;` 注入。
+- **配置隔离与原子写入**：Matrix XML 路径限定在 `config/profiles/` 内（拦截 `..`、盘符、UNC、ADS 与保留名），配置先校验再原子写入；计划任务仅按当前用户 `RunLevel Limited` 注册。
+- **第三方声明**：VB-Audio Matrix 与 VBAN 为 VB-Audio Software 产品，请遵循其官方许可。
 
 ---
+
+<details>
+<summary>English Documentation</summary>
+
+# MultiSpeakerMixer
+
+**Zero-latency mixing console for many USB speakers on one Windows PC.**
 
 ## The problem
 
@@ -209,76 +244,8 @@ ui/index.html          console UI (no build step, no external assets)
 tests/                 offline unit tests
 ```
 
----
-
-## 中文说明
-
-### 痛点
-
-想让两只智能音箱加一套桌面 USB 音箱**同时**播放电脑声音，常见做法都很别扭：
-
-* **3.5 mm 一分多 / AUX 串联**：USB 供电设备之间**共地电流声**（嗡嗡底噪），线材一团乱；
-* **音箱自带 AUX / 无线投送**：几十到几百毫秒**延迟**，几只音箱前后错位、有回声；
-* **Windows「立体声混音」/「侦听此设备」**：多一次重采样延迟，不能单独调音量，重启就失效；
-* **多个 USB 端点**：Windows 只往**一个**默认设备出声，各音箱音量曲线各不相同，键盘音量键只能动其中一只。
-
-**MultiSpeakerMixer** 负责全数字、全 USB 方案的「控制面」：信号全走 USB（无模拟地回路、无电流声），由
-[VB-Audio Matrix](https://vb-audio.com/Matrix/) 在同一个低延迟音频引擎里把一路虚拟输入分发到所有 USB
-端点；本项目给这个引擎配上**控制台**：一个总控推子、按统一「体感百分比」联动的单箱硬件推子、0.5 ms
-精度的同步延迟对齐、配置热切，以及接管键盘音量键的 Win11 质感音量浮窗。
-
-### 架构
-
-见上方 Mermaid 架构图。两层音量刻意分开：
-
-1. **总控增益**（Matrix 交叉点，数字域、采样级同步）：音量键和总控推子调它，所有音箱锁步联动；
-2. **硬件音量**（每只音箱自己的功放，经 CoreAudio）：每只调一次用来配平；校准过的 **LUT** 让不同型号的「40%」听感一致。
-
-### 特性
-
-* **任意数量音箱**，按正则匹配 Windows 端点名（重插、被系统改名成 `2- 扬声器` 也能认）；左右声道一对可绑成一个推子（`group`）。
-* **单箱音量 LUT**（百分比 → dB），带精确逆查、采集噪声的保序回归平滑，控制台内置**设备扫描与音量校准向导**。
-* **同步延迟对齐**：每路输出 0–250 ms、0.5 ms 步进，一键归一化，写入配置、开机自动恢复。
-* **独听 / A-B 对比**，关闭控制台自动恢复全开。
-* **Matrix 配置热切**（`config/profiles.json`），自动刷新 XML 里的设备名并一次性重启引擎对齐时钟；`Ctrl+R` 重启音频引擎。
-* **Fluent 方案 B 音量浮窗**：32 位预乘 Alpha 分层窗口，4 倍超采样的空心细线喇叭图标、胶囊滑块、平滑淡入淡出、鼠标穿透、不抢焦点；纯 Win32 + Pillow，无 tkinter。
-* **精修控制台**：深蓝灰（非纯黑）、大尺寸横向胶囊推子（无中间圆点）、滚轮微调、中英双语界面；以普通（绝不置顶）的 Edge/Chrome 应用窗口打开，单实例，关窗即退、零常驻。
-* **核心仅用标准库**，70+ 项离线单测，Windows CI。
-
-### 三步快速开始
-
-1. **安装 VB-Audio Matrix**：到官方页面 <https://vb-audio.com/Matrix/> 下载（VB-Audio Software 的捐赠软件，本仓库**不附带**任何安装包）。在 Matrix 里把虚拟输入 `VAIO1` 路由到各 USB 音箱槽位（`WIN1`、`WIN2`…），并把 **VBMatrix In 1** 设为 Windows 默认播放设备；确认已启用 VBAN 文本命令接收（默认 `127.0.0.1:6980`，流名 `Command1`）。
-2. **安装本项目**（Python 3.10+，仅当前用户、无需管理员）：先 `install.ps1 -DryRun` 预览，再 `install.ps1 -RegisterStartup` 注册登录自启（浮窗 + 同步守护）。
-3. **打开控制台**：开始菜单「MultiSpeakerMixer Console」或双击 `launch_console.cmd`；展开「设备扫描与音量校准向导」→ **扫描** → 对每只音箱点 **+ 添加** → **保存 devices.json**。之后键盘音量键即可让所有音箱一起变。
-
-### LUT 音量校准教程
-
-能和 Windows 同步硬件音量的智能音箱，在它自己的音量每一档上都会向 Windows 报告一个 dB 值，记录几组即可得到曲线：
-
-1. 控制台 → 校准向导 → 第 2 步选中音箱；
-2. 在音箱自己的 App / 遥控器里把音量调到表格高亮的百分比（0、5、10 … 100）；
-3. 点 **采集当前 dB**，该行填入数值，光标自动跳到下一档；
-4. 重复，至少 2 个点，8–14 个最佳；可用 **试听 dB** 滑块试听任意电平；
-5. 点 **保存 LUT**。保存前会自动排序、同档取平均、对轻微不单调的噪声做保序回归平滑，再做严格校验。
-
-命令行等价：`python -m app.lut_calibrator capture --device left --write`。不支持硬件音量同步的音箱，不填 `volume_lut` 即走 Windows 标量曲线。
-
-### 同步延迟
-
-放一首鼓点清晰的歌，展开「同步延迟对齐」，拖动**先响**那只音箱的滑块，直到所有音箱融合成一个点；**归一化**让最慢的音箱为 0 ms；**保存到配置**后，同步守护会在每次开机后自动恢复。
-
-### 安全说明
-
-* 控制台**只绑定 127.0.0.1**，随机端口；所有 API 需每次启动随机生成的 `X-UI-Token`（常量时间比较）；
-* `Host` 白名单防 DNS 重绑定，`Origin` / `Sec-Fetch-Site` 校验防 CSRF，POST 只收 JSON 且不超过 64 KB，严格 CSP + 每次启动的脚本 nonce；
-* VBAN 文本命令本身无鉴权，因此 `matrix.vban_host` 强制回环地址；所有命令构造函数都校验槽位名、声道号和路径，杜绝 `;` 注入；
-* 配置文件里的 Matrix XML 路径被限制在 `config/profiles/` 内（拒绝 `..`、盘符、UNC、NTFS 数据流和保留设备名）；配置先校验后原子写入；
-* 登录计划任务按当前用户、`RunLevel Limited` 注册；`uninstall.ps1` 可完整移除（`-DryRun` 预览，`-PurgeData` 清理 `%LOCALAPPDATA%\MultiSpeakerMixer`）。
-
-### 第三方声明
-
-VB-Audio Matrix、VBAN 是 VB-Audio Software 的产品与协议，请从其官网获取并遵守其许可；本仓库只包含与之通信的开源代码，不包含任何第三方二进制。
-
 ## License
 
 MIT - see [LICENSE](LICENSE).
+
+</details>

@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="ui-token" content="__UI_TOKEN__">
+<title>MultiSpeakerMixer Console</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23171c28'/%3E%3Crect x='12' y='14' width='14' height='36' rx='4' fill='none' stroke='%2338bdf8' stroke-width='3'/%3E%3Crect x='30' y='14' width='14' height='36' rx='4' fill='none' stroke='%2334d399' stroke-width='3'/%3E%3Cpath d='M49 24c3 3 3 13 0 16M53 19c6 6 6 20 0 26' fill='none' stroke='%2338bdf8' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #171c28;
+    --bg-glow:
+      radial-gradient(ellipse 80% 45% at 72% -10%, rgba(56, 189, 248, 0.12), transparent 68%),
+      radial-gradient(ellipse 55% 40% at 15% 105%, rgba(52, 211, 153, 0.08), transparent 68%);
+    --surface: #1f2636;
+    --surface-2: #262f43;
+    --surface-inset: #141925;
+    --border: rgba(226, 232, 240, 0.085);
+    --border-strong: rgba(226, 232, 240, 0.16);
+    --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.065);
+    --text: #f1f5f9;
+    --text-2: #cbd5e1;
+    --muted: #8b9bb4;
+    --sky: #38bdf8;
+    --sky-soft: rgba(56, 189, 248, 0.14);
+    --sky-border: rgba(56, 189, 248, 0.34);
+    --green: #34d399;
+    --green-soft: rgba(52, 211, 153, 0.13);
+    --green-border: rgba(52, 211, 153, 0.34);
+    --amber: #fbbf24;
+    --red: #f87171;
+    --red-soft: rgba(248, 113, 113, 0.15);
+    --red-border: rgba(248, 113, 113, 0.36);
+    --shadow: 0 10px 28px rgba(7, 11, 20, 0.36);
+    --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: var(--bg); background-image: var(--bg-glow); background-attachment: fixed;
+    color: var(--text); font-family: var(--font-sans); font-size: 13px; line-height: 1.45;
+    -webkit-font-smoothing: antialiased; overflow-x: hidden; user-select: none;
+  }
+  .app { max-width: 560px; margin: 0 auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 13px; }
+
+  .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(52, 211, 153, 0.14));
+    border: 1px solid rgba(56, 189, 248, 0.28); box-shadow: var(--highlight), 0 4px 12px rgba(0, 0, 0, 0.22);
+  }
+  .brand-title { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
+  .brand-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .lang-btn {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); border-radius: 8px;
+    font: 600 11px var(--font-sans); padding: 5px 8px; cursor: pointer;
+  }
+  .lang-btn:hover { color: var(--text); border-color: var(--border-strong); }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; white-space: nowrap;
+    background: var(--green-soft); border: 1px solid var(--green-border); color: var(--green); font-size: 11.5px; font-weight: 600;
+  }
+  .status-pill.offline { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
+  .status-pill.idle { background: var(--sky-soft); border-color: var(--sky-border); color: var(--sky); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 15px 16px; box-shadow: var(--highlight), var(--shadow); }
+  .card-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; }
+  .card-label { font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .card-hint { font-size: 11px; color: var(--muted); opacity: 0.8; text-align: right; }
+
+  .vol-group { display: flex; flex-direction: column; gap: 14px; }
+  .vol-divider { height: 1px; background: var(--border); margin: 2px 0; }
+  .vol-item { display: flex; flex-direction: column; gap: 9px; }
+  .vol-item.offline { opacity: 0.55; }
+  .vol-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .dev-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .dev-badge {
+    width: 30px; height: 30px; border-radius: 9px; background: var(--surface-inset); border: 1px solid var(--border);
+    display: grid; place-items: center; color: var(--sky); flex-shrink: 0;
+  }
+  .dev-badge.alt { color: var(--green); }
+  .dev-text { min-width: 0; }
+  .dev-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dev-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip {
+    display: inline-block; font: 600 10px var(--font-mono); padding: 1px 6px; border-radius: 6px; margin-left: 4px;
+    background: var(--sky-soft); border: 1px solid var(--sky-border); color: var(--sky); vertical-align: 1px;
+  }
+  .chip.green { background: var(--green-soft); border-color: var(--green-border); color: var(--green); }
+  .chip.red { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
+  .vol-readout { display: flex; align-items: baseline; gap: 8px; flex-shrink: 0; }
+  .vol-db { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .vol-pct { font-family: var(--font-mono); font-size: 18px; font-weight: 700; min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+  .vol-pct.is-muted { color: var(--red); }
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+
+  input[type="range"].fader {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 10px; border-radius: 999px;
+    background: var(--surface-inset); outline: none; cursor: pointer; margin: 6px 0;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+  input[type="range"].fader:disabled { cursor: not-allowed; }
+  input[type="range"].fader::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 34px; height: 18px; border-radius: 999px;
+    background: linear-gradient(180deg, #ffffff 0%, #e6edf5 100%);
+    border: 2px solid var(--thumb-color, var(--sky));
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    cursor: grab; transition: transform 0.12s ease, box-shadow 0.15s ease;
+  }
+  input[type="range"].fader:hover::-webkit-slider-thumb { transform: scale(1.06); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 0 5px rgba(56, 189, 248, 0.16); }
+  input[type="range"].fader:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.1); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.55), 0 0 0 7px rgba(56, 189, 248, 0.22); }
+  input[type="range"].fader.big { height: 12px; }
+  input[type="range"].fader.big::-webkit-slider-thumb { width: 40px; height: 21px; }
+
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-2); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; transition: all 0.15s ease;
+  }
+  .icon-btn:hover { border-color: var(--border-strong); background: #2d374d; color: var(--text); }
+  .icon-btn.muted { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
+
+  .seg-block { display: flex; flex-direction: column; gap: 12px; }
+  .seg-row-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .seg {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px;
+    border-radius: 10px; background: var(--surface-inset); border: 1px solid var(--border);
+  }
+  .seg button {
+    border: 1px solid transparent; background: transparent; color: var(--muted); font: 550 12.5px var(--font-sans);
+    padding: 7px 8px; border-radius: 7px; cursor: pointer; transition: all 0.16s ease;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .seg button:hover:not(.active) { color: var(--text-2); background: rgba(255, 255, 255, 0.03); }
+  .seg button.active {
+    background: linear-gradient(180deg, #2c3850, #242e43); border-color: var(--sky-border); color: var(--text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.25);
+  }
+  .seg.primary button.active { background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(52, 211, 153, 0.16)); color: #f8fafc; }
+
+  .drawer-toggle {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: none;
+    background: transparent; color: var(--text-2); font: 600 12.5px var(--font-sans); cursor: pointer;
+  }
+  .drawer-toggle .chev { transition: transform 0.2s ease; color: var(--muted); }
+  .drawer-toggle.open .chev { transform: rotate(180deg); }
+  .drawer-title { display: flex; align-items: center; gap: 8px; }
+  .drawer-body { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); flex-direction: column; gap: 10px; }
+  .drawer-body.open { display: flex; }
+  .row-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .row-actions .grow { flex: 1; }
+  .mini-btn {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font: 550 12px var(--font-sans);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .mini-btn:hover { background: #2d374c; color: var(--text); border-color: var(--border-strong); }
+  .mini-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .mini-btn.accent { background: var(--sky-soft); border-color: var(--sky-border); color: var(--sky); }
+  .mini-btn.accent:hover { background: rgba(56, 189, 248, 0.22); }
+  .mini-btn.danger { color: var(--red); }
+
+  .delay-row { display: grid; grid-template-columns: 120px 1fr 64px; align-items: center; gap: 10px; }
+  .delay-row .dev-name { font-size: 12.5px; }
+  .delay-val { font-family: var(--font-mono); font-size: 12px; color: var(--text-2); text-align: right; }
+
+  .scan-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+  .scan-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px;
+    border-radius: 9px; background: var(--surface-inset); border: 1px solid var(--border); font-size: 12px;
+  }
+  .scan-item .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+  select.sel {
+    background: var(--surface-inset); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 8px; font: 12.5px var(--font-sans); outline: none;
+  }
+  .lut-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11.5px; }
+  .lut-table td { padding: 4px 6px; border-bottom: 1px solid var(--border); color: var(--text-2); }
+  .lut-table tr.cur td { color: var(--sky); background: rgba(56, 189, 248, 0.06); }
+  .lut-table td.r { text-align: right; }
+  .lut-wrap { max-height: 190px; overflow-y: auto; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-inset); }
+  .note { font-size: 11.5px; color: var(--muted); }
+  .note.err { color: var(--red); }
+  .note.ok { color: var(--green); }
+
+  .btn-restart {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 44px; border-radius: 12px;
+    border: 1px solid rgba(56, 189, 248, 0.45); background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 55%, #10b981 100%);
+    color: #fff; font: 650 13.5px var(--font-sans); cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 6px 20px rgba(14, 165, 233, 0.26);
+    transition: transform 0.12s ease, filter 0.15s ease;
+  }
+  .btn-restart:hover { filter: brightness(1.07); }
+  .btn-restart:active { transform: scale(0.985); }
+  .btn-restart:disabled { opacity: 0.72; cursor: wait; }
+  .spin { animation: rot 0.85s linear infinite; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .kbd {
+    font: 600 11px var(--font-mono); padding: 2px 7px; border-radius: 6px;
+    background: rgba(15, 23, 42, 0.32); border: 1px solid rgba(255, 255, 255, 0.22); color: rgba(255, 255, 255, 0.92);
+  }
+  .footer { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--muted); padding: 0 2px; gap: 10px; }
+  .toast { transition: color 0.18s ease; }
+  .toast.ok { color: var(--green); }
+  .toast.warn { color: var(--amber); }
+  .toast.err { color: var(--red); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="4" width="6.5" height="16" rx="2" stroke="#38bdf8" stroke-width="1.8"/>
+          <rect x="10.5" y="4" width="6.5" height="16" rx="2" stroke="#34d399" stroke-width="1.8"/>
+          <path d="M19.5 9c1.4 1.6 1.4 4.4 0 6" stroke="#38bdf8" stroke-width="1.8"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">MultiSpeakerMixer</div>
+        <div class="brand-sub" data-i18n="brandSub">VB-Audio Matrix · zero-latency multi-USB console</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <button id="langBtn" class="lang-btn" type="button">中文</button>
+      <div id="statusPill" class="status-pill idle"><span class="status-dot"></span><span id="statusPillText">…</span></div>
+    </div>
+  </div>
+
+  <div class="card" id="masterCard">
+    <div class="card-title-row">
+      <span class="card-label" data-i18n="master">Master gain</span>
+      <span class="card-hint" data-i18n="masterHint">All speakers in lock-step · keyboard volume keys linked</span>
+    </div>
+    <div class="vol-item">
+      <div class="vol-top">
+        <div class="dev-meta">
+          <div class="dev-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          </div>
+          <div class="dev-text">
+            <div class="dev-name" data-i18n="masterName">Matrix master</div>
+            <div class="dev-sub" id="masterSub">VAIO → WIN*</div>
+          </div>
+        </div>
+        <div class="vol-readout"><span id="masterDb" class="vol-db">-- dB</span><span id="masterPct" class="vol-pct">--</span></div>
+      </div>
+      <div class="slider-row">
+        <input id="masterSlider" class="fader big" type="range" min="0" max="100" step="0.5" value="80" style="--thumb-color:#38bdf8">
+        <button id="masterMute" class="icon-btn" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title-row">
+      <span class="card-label" data-i18n="speakers">Speakers</span>
+      <span class="card-hint" data-i18n="speakersHint">Hardware volume · drag or scroll</span>
+    </div>
+    <div id="strips" class="vol-group"></div>
+  </div>
+
+  <div class="card">
+    <div class="seg-block">
+      <div id="profileBlock" class="hidden">
+        <div class="seg-row-head">
+          <span class="card-label" data-i18n="profile">Matrix profile</span>
+          <span class="card-hint" data-i18n="profileHint">Hot-switch and re-clock</span>
+        </div>
+        <div id="profileSeg" class="seg primary"></div>
+      </div>
+      <div>
+        <div class="seg-row-head">
+          <span class="card-label" data-i18n="solo">Solo / A-B listen</span>
+          <span class="card-hint" data-i18n="soloHint">Closing the window restores all</span>
+        </div>
+        <div id="soloSeg" class="seg"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="padding: 12px 16px;">
+    <button id="delayToggle" class="drawer-toggle" type="button">
+      <span class="drawer-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+        <span data-i18n="delay">Latency alignment</span>
+        <span id="delaySummary" class="vol-db"></span>
+      </span>
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+    <div id="delayBody" class="drawer-body">
+      <div class="note" data-i18n="delayHelp">Delay the speakers that sound first. Play a track with a sharp kick and drag until all speakers fuse into one point.</div>
+      <div id="delayRows" class="vol-group" style="gap:8px"></div>
+      <div class="row-actions">
+        <button id="delayNormalize" class="mini-btn" type="button" data-i18n="normalize">Normalize (min = 0)</button>
+        <button id="delayZero" class="mini-btn" type="button" data-i18n="zeroAll">Zero all</button>
+        <span class="grow"></span>
+        <button id="delaySave" class="mini-btn accent" type="button" data-i18n="saveDelay">Save to config</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="padding: 12px 16px;">
+    <button id="wizToggle" class="drawer-toggle" type="button">
+      <span class="drawer-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15c3-1 5-4 7-8s4-3 6-3"/></svg>
+        <span data-i18n="wizard">Device scan &amp; volume calibration</span>
+      </span>
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+    <div id="wizBody" class="drawer-body">
+      <div class="row-actions">
+        <span class="card-label" data-i18n="step1">1 · Endpoints</span>
+        <button id="scanBtn" class="mini-btn accent" type="button" data-i18n="scan">Scan</button>
+      </div>
+      <div id="scanList" class="scan-list"></div>
+      <div class="row-actions">
+        <span id="draftNote" class="note"></span>
+        <span class="grow"></span>
+        <button id="exportBtn" class="mini-btn" type="button" data-i18n="export">Export JSON</button>
+        <button id="saveCfgBtn" class="mini-btn accent" type="button" data-i18n="saveCfg">Save devices.json</button>
+      </div>
+      <div class="vol-divider"></div>
+      <div class="row-actions">
+        <span class="card-label" data-i18n="step2">2 · Volume curve (LUT)</span>
+        <select id="calDevice" class="sel"></select>
+      </div>
+      <div class="note" data-i18n="calHelp">Set the speaker to the highlighted percent in its own app or remote, then press Capture. The console records the dB Windows reports for that position.</div>
+      <div class="lut-wrap"><table class="lut-table"><tbody id="lutBody"></tbody></table></div>
+      <div class="row-actions">
+        <button id="calPrev" class="mini-btn" type="button">‹</button>
+        <button id="calCapture" class="mini-btn accent" type="button" data-i18n="capture">Capture current dB</button>
+        <button id="calNext" class="mini-btn" type="button">›</button>
+        <span class="grow"></span>
+        <button id="calClear" class="mini-btn danger" type="button" data-i18n="clearLut">Remove LUT</button>
+        <button id="calSave" class="mini-btn accent" type="button" data-i18n="saveLut">Save LUT</button>
+      </div>
+      <div class="delay-row">
+        <span class="dev-name" data-i18n="probe">Probe dB</span>
+        <input id="probeSlider" class="fader" type="range" min="-100" max="0" step="0.5" value="-30" style="--thumb-color:#34d399">
+        <span id="probeVal" class="delay-val">-30.0 dB</span>
+      </div>
+      <div id="calNote" class="note"></div>
+    </div>
+  </div>
+
+  <div class="row-actions">
+    <button id="restartBtn" class="btn-restart" type="button">
+      <svg id="restartIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      <span id="restartLabel" data-i18n="restart">Restart audio engine</span>
+      <span class="kbd">Ctrl+R</span>
+    </button>
+  </div>
+
+  <div class="footer">
+    <span id="toast" class="toast"></span>
+    <span id="footerInfo" class="vol-db"></span>
+  </div>
+</div>
+
+<script nonce="__CSP_NONCE__">
+'use strict';
+const TOKEN = document.querySelector('meta[name="ui-token"]').content;
+const $ = (id) => document.getElementById(id);
+const ICON_VOL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+const ICON_MUTE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+const ICON_SPK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><line x1="12" y1="6" x2="12.01" y2="6"/></svg>';
+const ICON_PAIR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="8" height="16" rx="2"/><rect x="14" y="4" width="8" height="16" rx="2"/><circle cx="6" cy="14" r="1.8"/><circle cx="18" cy="14" r="1.8"/></svg>';
+const CAL_TARGETS = [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
+
+const I18N = {
+  zh: {
+    brandSub: 'VB-Audio Matrix · 多 USB 音箱零延迟混音台', master: '总控增益', masterHint: '所有音箱锁步联动 · 键盘音量键同步',
+    masterName: 'Matrix 总控', speakers: '音箱', speakersHint: '硬件音量 · 拖拽或滚轮微调', profile: 'Matrix 配置',
+    profileHint: '热切并重新对齐时钟', solo: '独听 / A-B 对比', soloHint: '关窗自动恢复全开', delay: '同步延迟对齐',
+    delayHelp: '给先响的音箱加延迟。放一首鼓点清晰的歌，拖到所有音箱融合成一个点即可。', normalize: '归一化（最小 = 0）',
+    zeroAll: '全部归零', saveDelay: '保存到配置', wizard: '设备扫描与音量校准向导', step1: '1 · 音频端点', scan: '扫描',
+    export: '导出 JSON', saveCfg: '保存 devices.json', step2: '2 · 音量曲线（LUT）',
+    calHelp: '在音箱自己的 App / 遥控器里把音量调到高亮的百分比，然后点「采集」。控制台会记下 Windows 在该位置报告的 dB。',
+    capture: '采集当前 dB', clearLut: '移除 LUT', saveLut: '保存 LUT', probe: '试听 dB', restart: '重启音频引擎',
+    all: '全部', online: '引擎在线', offline: 'Matrix 未运行', noMatrix: '仅硬件音量模式', disconnected: '控制台已断开 · 请重开',
+    notConnected: '未连接', add: '+ 添加', matched: '已匹配', muted: '已静音', saved: '已保存', failed: '失败',
+    lutOk: '曲线有效，可保存', lutNeed: '至少需要 2 个采集点', draftDirty: '草稿有未保存的修改', restarting: '正在重启音频引擎…',
+  },
+};
+let lang = (localStorage.getItem('msm-lang') || (navigator.language || 'en')).toLowerCase().startsWith('zh') ? 'zh' : 'en';
+const EN = {};
+document.querySelectorAll('[data-i18n]').forEach((el) => { EN[el.dataset.i18n] = el.textContent; });
+Object.assign(EN, {
+  all: 'All', online: 'Engine online', offline: 'Matrix not running', noMatrix: 'Hardware-volume only', disconnected: 'Console disconnected · reopen',
+  notConnected: 'not connected', add: '+ Add', matched: 'matched', muted: 'muted', saved: 'Saved', failed: 'Failed',
+  lutOk: 'Curve is valid and can be saved', lutNeed: 'Need at least 2 captures', draftDirty: 'Draft has unsaved changes', restarting: 'Restarting audio engine…',
+});
+const t = (k) => (lang === 'zh' && I18N.zh[k]) || EN[k] || k;
+function applyLang() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
+  if (S.snap) render();
+  renderCal();
+}
+
+const S = {
+  snap: null, dragging: {}, delays: {}, busy: false,
+  scan: null, draft: null, draftDirty: false,
+  cal: { device: '', idx: 0, caps: {} },
+};
+
+async function api(path, body) {
+  const opts = { method: body ? 'POST' : 'GET', headers: { 'X-UI-Token': TOKEN } };
+  if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({ ok: false, error: 'HTTP ' + r.status }));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+function toast(msg, cls) { const el = $('toast'); el.textContent = msg; el.className = 'toast ' + (cls || ''); }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function paintFader(input, c1, c2, muted) {
+  const min = Number(input.min), max = Number(input.max);
+  const pct = Math.max(0, Math.min(100, ((Number(input.value) - min) / (max - min)) * 100));
+  input.style.background = muted
+    ? `linear-gradient(90deg, #64748b 0%, #64748b ${pct}%, #141925 ${pct}%, #141925 100%)`
+    : `linear-gradient(90deg, ${c1} 0%, ${c2} ${pct}%, #141925 ${pct}%, #141925 100%)`;
+}
+function debounce(fn, ms) { let h = null; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; }
+function fail(e) { toast(String(e && e.message ? e.message : e), 'err'); }
+
+/* ---------- master ---------- */
+const sendMaster = debounce((pct) => api('/api/master', { pct }).catch(fail), 18);
+$('masterSlider').addEventListener('pointerdown', () => { S.dragging.master = true; });
+window.addEventListener('pointerup', () => { S.dragging = {}; });
+$('masterSlider').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  if (S.snap) { S.snap.master.pct = v; S.snap.master.muted = false; renderMaster(); }
+  sendMaster(v);
+});
+$('masterSlider').addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const s = $('masterSlider'); s.value = Math.max(0, Math.min(100, Number(s.value) + (e.deltaY < 0 ? 1 : -1)));
+  s.dispatchEvent(new Event('input'));
+}, { passive: false });
+$('masterMute').addEventListener('click', async () => {
+  if (!S.snap) return;
+  try { const r = await api('/api/master', { muted: !S.snap.master.muted }); S.snap.master = r.master; renderMaster(); } catch (e) { fail(e); }
+});
+function renderMaster() {
+  const m = S.snap.master, s = $('masterSlider');
+  if (!S.dragging.master) s.value = m.pct;
+  $('masterPct').textContent = `${Math.round(m.pct)}%`;
+  $('masterPct').className = 'vol-pct' + (m.muted ? ' is-muted' : '');
+  $('masterDb').textContent = m.muted ? t('muted') : `${Number(m.db).toFixed(1)} dB`;
+  $('masterMute').innerHTML = m.muted ? ICON_MUTE : ICON_VOL;
+  $('masterMute').className = 'icon-btn' + (m.muted ? ' muted' : '');
+  paintFader(s, '#0284c7', '#38bdf8', m.muted);
+  $('masterCard').classList.toggle('hidden', !S.snap.matrix_enabled);
+}
+
+/* ---------- strips ---------- */
+const stripSenders = {};
+function stripSender(id) {
+  if (!stripSenders[id]) stripSenders[id] = debounce((pct) => api('/api/strip/volume', { strip: id, pct }).catch(fail), 18);
+  return stripSenders[id];
+}
+function buildStrips() {
+  const host = $('strips'); host.textContent = '';
+  S.snap.strips.forEach((s, i) => {
+    if (i > 0) host.appendChild(el('div', 'vol-divider'));
+    const item = el('div', 'vol-item'); item.id = 'strip-' + s.id;
+    const top = el('div', 'vol-top'), meta = el('div', 'dev-meta');
+    const badge = el('div', 'dev-badge' + (s.devices.length > 1 ? ' alt' : '')); badge.innerHTML = s.devices.length > 1 ? ICON_PAIR : ICON_SPK;
+    const txt = el('div', 'dev-text'), nm = el('div', 'dev-name', s.label), sub = el('div', 'dev-sub'); sub.dataset.role = 'sub';
+    txt.append(nm, sub); meta.append(badge, txt);
+    const ro = el('div', 'vol-readout'), db = el('span', 'vol-db'), pc = el('span', 'vol-pct');
+    db.dataset.role = 'db'; pc.dataset.role = 'pct'; ro.append(db, pc); top.append(meta, ro);
+    const row = el('div', 'slider-row');
+    const sl = el('input', 'fader'); sl.type = 'range'; sl.min = 0; sl.max = 100; sl.step = 1; sl.dataset.role = 'slider';
+    sl.style.setProperty('--thumb-color', s.devices.length > 1 ? '#34d399' : '#38bdf8');
+    const mb = el('button', 'icon-btn'); mb.type = 'button'; mb.dataset.role = 'mute';
+    row.append(sl, mb); item.append(top, row); host.appendChild(item);
+    sl.addEventListener('pointerdown', () => { S.dragging['s:' + s.id] = true; });
+    sl.addEventListener('input', () => {
+      const v = Number(sl.value), st = S.snap.strips.find((x) => x.id === s.id);
+      if (st && st.volume) { st.volume.pct = v; st.volume.muted = false; }
+      renderStrip(st); stripSender(s.id)(v);
+    });
+    sl.addEventListener('wheel', (e) => { e.preventDefault(); sl.value = Math.max(0, Math.min(100, Number(sl.value) + (e.deltaY < 0 ? 1 : -1))); sl.dispatchEvent(new Event('input')); }, { passive: false });
+    mb.addEventListener('click', async () => {
+      const st = S.snap.strips.find((x) => x.id === s.id); if (!st || !st.volume) return;
+      try { const r = await api('/api/strip/volume', { strip: s.id, muted: !st.volume.muted }); if (r.info) st.volume = r.info; renderStrip(st); } catch (e) { fail(e); }
+    });
+  });
+}
+function renderStrip(s) {
+  const item = $('strip-' + s.id); if (!item) return;
+  const q = (r) => item.querySelector(`[data-role="${r}"]`);
+  const online = s.devices.filter((d) => d.online);
+  const v = s.volume;
+  item.classList.toggle('offline', online.length === 0);
+  const sub = q('sub'); sub.textContent = '';
+  const ep = online.length ? online.map((d) => d.endpoint).join(' · ') : t('notConnected');
+  sub.appendChild(document.createTextNode(ep));
+  s.devices.forEach((d) => { if (d.slot) sub.appendChild(el('span', 'chip', d.slot)); });
+  if (s.devices.some((d) => d.lut)) sub.appendChild(el('span', 'chip green', 'LUT'));
+  const sl = q('slider'); sl.disabled = !v;
+  if (v && !S.dragging['s:' + s.id]) sl.value = Math.round(v.pct);
+  q('pct').textContent = v ? `${Math.round(v.pct)}%` : '--';
+  q('pct').className = 'vol-pct' + (v && v.muted ? ' is-muted' : '');
+  q('db').textContent = v ? (v.muted ? t('muted') : `${Number(v.db).toFixed(1)} dB`) : '';
+  q('mute').innerHTML = v && v.muted ? ICON_MUTE : ICON_VOL;
+  q('mute').className = 'icon-btn' + (v && v.muted ? ' muted' : '');
+  paintFader(sl, s.devices.length > 1 ? '#059669' : '#0284c7', s.devices.length > 1 ? '#34d399' : '#38bdf8', v && v.muted);
+}
+
+/* ---------- profiles & solo ---------- */
+function buildSegs() {
+  const ps = $('profileSeg'); ps.textContent = '';
+  $('profileBlock').classList.toggle('hidden', !S.snap.profiles.length || !S.snap.matrix_enabled);
+  S.snap.profiles.forEach((p) => {
+    const b = el('button', '', p.label); b.type = 'button'; b.dataset.id = p.id; b.disabled = !p.available;
+    b.addEventListener('click', async () => {
+      if (S.busy) return; S.busy = true; toast('…', 'warn');
+      try { const r = await api('/api/profile', { id: p.id }); toast(r.ok ? `${t('saved')} · ${p.label}` : t('failed'), r.ok ? 'ok' : 'err'); await poll(); }
+      catch (e) { fail(e); } finally { S.busy = false; }
+    });
+    ps.appendChild(b);
+  });
+  const ss = $('soloSeg'); ss.textContent = '';
+  [{ id: 'all', label: t('all') }].concat(S.snap.strips.map((s) => ({ id: s.id, label: s.label }))).forEach((o) => {
+    const b = el('button', '', o.label); b.type = 'button'; b.dataset.id = o.id; b.title = o.label;
+    b.addEventListener('click', async () => { try { await api('/api/solo', { strip: o.id }); S.snap.solo = o.id; renderSegs(); } catch (e) { fail(e); } });
+    ss.appendChild(b);
+  });
+  $('soloSeg').parentElement.classList.toggle('hidden', !S.snap.matrix_enabled);
+}
+function renderSegs() {
+  $('profileSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.id === S.snap.profile));
+  $('soloSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.id === (S.snap.solo || 'all')));
+}
+
+/* ---------- delays ---------- */
+const sendDelays = debounce(() => api('/api/delay', { delays: S.delays }).catch(fail), 25);
+function buildDelays() {
+  const host = $('delayRows'); host.textContent = '';
+  S.snap.strips.forEach((s) => s.devices.filter((d) => d.slot).forEach((d) => {
+    const row = el('div', 'delay-row');
+    const nm = el('span', 'dev-name', d.name); nm.title = d.name;
+    const sl = el('input', 'fader'); sl.type = 'range'; sl.min = 0; sl.max = 250; sl.step = 0.5; sl.id = 'delay-' + d.id;
+    const val = el('span', 'delay-val'); val.id = 'delayv-' + d.id;
+    row.append(nm, sl, val); host.appendChild(row);
+    sl.addEventListener('pointerdown', () => { S.dragging['d:' + d.id] = true; });
+    sl.addEventListener('input', () => { S.delays[d.id] = Number(sl.value); renderDelays(); sendDelays(); });
+  }));
+}
+function renderDelays() {
+  let mx = 0;
+  Object.entries(S.delays).forEach(([id, v]) => {
+    const sl = $('delay-' + id), val = $('delayv-' + id); if (!sl) return;
+    if (!S.dragging['d:' + id]) sl.value = v;
+    val.textContent = `${Number(v).toFixed(1)} ms`; mx = Math.max(mx, v);
+    paintFader(sl, '#0284c7', '#38bdf8', false);
+  });
+  $('delaySummary').textContent = `max ${mx.toFixed(1)} ms`;
+}
+$('delayToggle').addEventListener('click', () => { $('delayToggle').classList.toggle('open'); $('delayBody').classList.toggle('open'); });
+$('delayNormalize').addEventListener('click', () => {
+  const vals = Object.values(S.delays); if (!vals.length) return;
+  const mn = Math.min(...vals); Object.keys(S.delays).forEach((k) => { S.delays[k] = Math.round((S.delays[k] - mn) * 2) / 2; });
+  renderDelays(); sendDelays();
+});
+$('delayZero').addEventListener('click', () => { Object.keys(S.delays).forEach((k) => { S.delays[k] = 0; }); renderDelays(); sendDelays(); });
+$('delaySave').addEventListener('click', async () => {
+  try { const r = await api('/api/delay/save', { delays: S.delays }); toast(r.ok ? t('saved') : t('failed'), r.ok ? 'ok' : 'err'); } catch (e) { fail(e); }
+});
+
+/* ---------- wizard: scan + draft config ---------- */
+$('wizToggle').addEventListener('click', () => {
+  $('wizToggle').classList.toggle('open'); $('wizBody').classList.toggle('open');
+  if ($('wizBody').classList.contains('open') && !S.scan) doScan();
+});
+$('scanBtn').addEventListener('click', () => doScan());
+function escapeRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+async function doScan() {
+  try {
+    S.scan = await api('/api/scan');
+    if (!S.draft || !S.draftDirty) S.draft = JSON.parse(JSON.stringify(S.scan.config));
+    renderScan(); renderCalDevices();
+  } catch (e) { fail(e); }
+}
+function nextFreeSlot() {
+  const used = new Set((S.draft.devices || []).map((d) => d.matrix_slot).filter(Boolean));
+  for (let i = 1; i <= 16; i++) if (!used.has('WIN' + i)) return 'WIN' + i;
+  return null;
+}
+function renderScan() {
+  const host = $('scanList'); host.textContent = '';
+  const draftMatch = (name) => (S.draft.devices || []).find((d) => { try { return new RegExp(d.match, 'i').test(name); } catch { return false; } });
+  S.scan.endpoints.forEach((ep) => {
+    const row = el('div', 'scan-item'), nm = el('span', 'nm', ep.name); nm.title = ep.name; row.appendChild(nm);
+    const owner = draftMatch(ep.name);
+    if (owner) row.appendChild(el('span', 'chip green', `${t('matched')} · ${owner.id}`));
+    else {
+      const b = el('button', 'mini-btn', t('add')); b.type = 'button';
+      b.addEventListener('click', () => {
+        const ids = new Set(S.draft.devices.map((d) => d.id)); let n = S.draft.devices.length + 1; while (ids.has('speaker' + n)) n++;
+        S.draft.devices.push({ id: 'speaker' + n, name: ep.name.slice(0, 64), match: '^' + escapeRegex(ep.name) + '$', matrix_slot: nextFreeSlot(), routes: [[1, 1], [2, 2]], gain_offset_db: 0, delay_ms: 0 });
+        S.draftDirty = true; renderScan();
+      });
+      row.appendChild(b);
+    }
+    host.appendChild(row);
+  });
+  $('draftNote').textContent = S.draftDirty ? t('draftDirty') : '';
+  $('draftNote').className = 'note' + (S.draftDirty ? ' err' : '');
+}
+$('exportBtn').addEventListener('click', () => {
+  if (!S.draft) return;
+  const blob = new Blob([JSON.stringify(S.draft, null, 2) + '\n'], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'devices.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('saveCfgBtn').addEventListener('click', async () => {
+  if (!S.draft) return;
+  try { await api('/api/config/save', { config: S.draft }); S.draftDirty = false; toast(t('saved') + ' · devices.json', 'ok'); await doScan(); await poll(true); }
+  catch (e) { fail(e); }
+});
+
+/* ---------- wizard: LUT capture ---------- */
+function renderCalDevices() {
+  const sel = $('calDevice'), cur = S.cal.device; sel.textContent = '';
+  (S.scan ? S.scan.devices : []).forEach((d) => {
+    const o = el('option', '', `${d.name}${d.connected ? '' : ' (' + t('notConnected') + ')'}`); o.value = d.id; sel.appendChild(o);
+  });
+  if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  selectCalDevice(sel.value, false);
+}
+function selectCalDevice(id, reset) {
+  if (S.cal.device === id && !reset) { renderCal(); return; }
+  S.cal = { device: id, idx: 0, caps: {} };
+  const dev = S.scan && S.scan.devices.find((d) => d.id === id);
+  if (dev && dev.lut) dev.lut.forEach(([p, db]) => { S.cal.caps[p] = db; });
+  renderCal();
+}
+$('calDevice').addEventListener('change', (e) => selectCalDevice(e.target.value, true));
+function calPairs() { return Object.entries(S.cal.caps).map(([p, d]) => [Number(p), Number(d)]).sort((a, b) => a[0] - b[0]); }
+function validatePairs(pairs) {
+  if (pairs.length < 2) return t('lutNeed');
+  for (let i = 1; i < pairs.length; i++) if (pairs[i][1] < pairs[i - 1][1]) return `dB ↓ @ ${pairs[i][0]}%`;
+  if (pairs[pairs.length - 1][1] <= pairs[0][1]) return 'flat';
+  return '';
+}
+function renderCal() {
+  const body = $('lutBody'); if (!body) return; body.textContent = '';
+  const targets = [...new Set(CAL_TARGETS.concat(Object.keys(S.cal.caps).map(Number)))].sort((a, b) => a - b);
+  S.cal.targets = targets; if (S.cal.idx >= targets.length) S.cal.idx = targets.length - 1;
+  targets.forEach((p, i) => {
+    const tr = el('tr', i === S.cal.idx ? 'cur' : ''); const db = S.cal.caps[p];
+    tr.append(el('td', '', `${p}%`), el('td', 'r', db === undefined ? '—' : `${Number(db).toFixed(2)} dB`));
+    tr.addEventListener('click', () => { S.cal.idx = i; renderCal(); });
+    body.appendChild(tr);
+  });
+  const err = validatePairs(calPairs());
+  $('calNote').textContent = err || t('lutOk'); $('calNote').className = 'note ' + (err ? 'err' : 'ok');
+  paintFader($('probeSlider'), '#059669', '#34d399', false);
+}
+$('calPrev').addEventListener('click', () => { S.cal.idx = Math.max(0, S.cal.idx - 1); renderCal(); });
+$('calNext').addEventListener('click', () => { S.cal.idx = Math.min((S.cal.targets || CAL_TARGETS).length - 1, S.cal.idx + 1); renderCal(); });
+$('calCapture').addEventListener('click', async () => {
+  if (!S.cal.device) return;
+  try {
+    const r = await api('/api/calibration/capture', { device: S.cal.device });
+    S.cal.caps[S.cal.targets[S.cal.idx]] = r.db; S.cal.idx = Math.min(S.cal.targets.length - 1, S.cal.idx + 1); renderCal();
+  } catch (e) { fail(e); }
+});
+const sendProbe = debounce((db) => api('/api/calibration/probe', { device: S.cal.device, db }).catch(fail), 40);
+$('probeSlider').addEventListener('input', (e) => {
+  const v = Number(e.target.value); $('probeVal').textContent = `${v.toFixed(1)} dB`; paintFader(e.target, '#059669', '#34d399', false);
+  if (S.cal.device) sendProbe(v);
+});
+$('calSave').addEventListener('click', async () => {
+  const pairs = calPairs(); const err = validatePairs(pairs); if (err) { toast(err, 'err'); return; }
+  try { await api('/api/calibration/save', { device: S.cal.device, lut: pairs }); toast(t('saved') + ' · LUT', 'ok'); await doScan(); await poll(true); } catch (e) { fail(e); }
+});
+$('calClear').addEventListener('click', async () => {
+  try { await api('/api/calibration/save', { device: S.cal.device, lut: null }); S.cal.caps = {}; toast(t('saved'), 'ok'); await doScan(); await poll(true); } catch (e) { fail(e); }
+});
+
+/* ---------- engine restart ---------- */
+async function triggerRestart() {
+  if (S.busy || !S.snap || !S.snap.matrix_enabled) return;
+  S.busy = true; $('restartBtn').disabled = true; $('restartIcon').classList.add('spin'); $('restartLabel').textContent = t('restarting');
+  try { const r = await api('/api/restart-engine', {}); toast(r.ok ? `OK ${new Date().toTimeString().slice(0, 8)}` : t('failed'), r.ok ? 'ok' : 'err'); }
+  catch (e) { fail(e); }
+  finally { S.busy = false; $('restartBtn').disabled = false; $('restartIcon').classList.remove('spin'); $('restartLabel').textContent = t('restart'); }
+}
+$('restartBtn').addEventListener('click', triggerRestart);
+window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); triggerRestart(); } });
+
+/* ---------- state sync ---------- */
+let shapeKey = '';
+function render(forceBuild) {
+  const s = S.snap;
+  const key = JSON.stringify([s.strips.map((x) => [x.id, x.label, x.devices.map((d) => [d.id, d.slot])]), s.profiles.map((p) => [p.id, p.available]), s.matrix_enabled, lang]);
+  if (forceBuild || key !== shapeKey) {
+    shapeKey = key; buildStrips(); buildSegs(); buildDelays();
+    S.delays = {}; s.strips.forEach((x) => x.devices.forEach((d) => { if (d.slot) S.delays[d.id] = d.delay_ms; }));
+  }
+  renderMaster(); s.strips.forEach(renderStrip); renderSegs(); renderDelays();
+  const pill = $('statusPill');
+  pill.className = 'status-pill' + (!s.matrix_enabled ? ' idle' : (s.matrix_running ? '' : ' offline'));
+  $('statusPillText').textContent = !s.matrix_enabled ? t('noMatrix') : (s.matrix_running ? t('online') : t('offline'));
+  $('restartBtn').parentElement.classList.toggle('hidden', !s.matrix_enabled);
+  $('footerInfo').textContent = `v${s.version} · ${s.config_source}`;
+  const outs = s.strips.reduce((n, x) => n + x.devices.filter((d) => d.slot && d.active).length, 0);
+  $('masterSub').textContent = lang === 'zh' ? `VAIO → ${outs} 路 Matrix 输出` : `VAIO → ${outs} Matrix outputs`;
+}
+let fails = 0;
+async function poll(forceBuild) {
+  try {
+    const snap = await api('/api/state');
+    if (S.snap && !forceBuild) { snap.strips.forEach((x) => { if (S.dragging['s:' + x.id]) { const o = S.snap.strips.find((y) => y.id === x.id); if (o) x.volume = o.volume; } }); }
+    S.snap = snap; render(forceBuild === true);
+    if (fails > 0) { fails = 0; toast('', ''); }
+  } catch (e) {
+    fails += 1;
+    if (fails >= 2) { $('statusPill').className = 'status-pill offline'; $('statusPillText').textContent = t('disconnected'); }
+  }
+}
+$('langBtn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('msm-lang', lang); applyLang(); });
+applyLang();
+poll(true).then(() => {
+  const h = location.hash;
+  if (h.includes('delay')) $('delayToggle').click();
+  if (h.includes('calibrate')) $('wizToggle').click();
+});
+setInterval(poll, 2200);
+window.addEventListener('pagehide', () => { navigator.sendBeacon('/api/bye?token=' + encodeURIComponent(TOKEN)); });
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# Runtime dependency (OSD rendering only). The console, sync daemon and tests are stdlib-only.
+Pillow>=10.0

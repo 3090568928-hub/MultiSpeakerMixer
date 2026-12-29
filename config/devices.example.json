@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "matrix": {
+    "enabled": true,
+    "vban_host": "127.0.0.1",
+    "vban_port": 6980,
+    "vban_stream": "Command1",
+    "virtual_input": "VAIO1",
+    "virtual_input_match": "VBMatrix In",
+    "process_name": "VBAudioMatrix_x64.exe"
+  },
+  "master": {
+    "min_db": -60.0,
+    "step_db": 0.6,
+    "default_db": -12.0
+  },
+  "osd": {
+    "enabled": true,
+    "hide_after_s": 1.45,
+    "y_ratio": 0.885
+  },
+  "console": {
+    "lock_port": 59879,
+    "window_width": 540,
+    "window_height": 780
+  },
+  "groups": {
+    "pair": "Stereo pair (L + R)"
+  },
+  "devices": [
+    {
+      "id": "left",
+      "name": "Smart speaker L",
+      "group": "pair",
+      "match": "smart speaker.*\\(L\\)|speaker a\\b",
+      "matrix_slot": "WIN1",
+      "routes": [[1, 1]],
+      "volume_lut": [
+        [4, -100.0], [5, -83.0], [6, -79.0], [10, -65.0], [15, -58.0], [20, -50.0],
+        [25, -45.0], [30, -40.0], [35, -36.0], [40, -32.0], [45, -29.0], [50, -25.0],
+        [55, -22.0], [60, -19.0], [65, -17.0], [70, -14.0], [75, -12.0], [80, -9.0],
+        [85, -7.0], [90, -5.0], [95, -3.0], [100, 0.0]
+      ],
+      "gain_offset_db": 0.0,
+      "delay_ms": 0.0
+    },
+    {
+      "id": "right",
+      "name": "Smart speaker R",
+      "group": "pair",
+      "match": "smart speaker.*\\(R\\)|speaker b\\b",
+      "matrix_slot": "WIN2",
+      "routes": [[2, 1]],
+      "volume_lut": [
+        [4, -100.0], [5, -83.0], [6, -79.0], [10, -65.0], [15, -58.0], [20, -50.0],
+        [25, -45.0], [30, -40.0], [35, -36.0], [40, -32.0], [45, -29.0], [50, -25.0],
+        [55, -22.0], [60, -19.0], [65, -17.0], [70, -14.0], [75, -12.0], [80, -9.0],
+        [85, -7.0], [90, -5.0], [95, -3.0], [100, 0.0]
+      ],
+      "gain_offset_db": 0.0,
+      "delay_ms": 0.0
+    },
+    {
+      "id": "desk",
+      "name": "Desktop USB stereo",
+      "match": "usb (audio|speaker|stereo)",
+      "matrix_slot": "WIN3",
+      "routes": [[1, 1], [2, 2]],
+      "gain_offset_db": -2.0,
+      "delay_ms": 0.0
+    }
+  ]
+}

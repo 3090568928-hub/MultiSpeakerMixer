@@ -1,0 +1,16 @@
+{
+  "profiles": [
+    {
+      "id": "all",
+      "label": "All speakers",
+      "xml": "all-speakers.xml",
+      "devices": []
+    },
+    {
+      "id": "pair-only",
+      "label": "Stereo pair only",
+      "xml": "pair-only.xml",
+      "devices": ["left", "right"]
+    }
+  ]
+}

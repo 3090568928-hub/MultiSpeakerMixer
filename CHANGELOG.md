@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-29
+
+### Fixed
+- `app/fluent_volume_osd.py`: moved the rounded hairline border and concentric inner glass
+  highlight onto an independent `rim` layer composited with `Image.alpha_composite`, so
+  Pillow's RGBA `outline` strokes no longer overwrite the solid card backing with low-alpha
+  (`alpha=34` / `alpha=10`) transparent grooves; downscale the 4x supersampled canvas in
+  premultiplied `RGBa` space.
+
+### Changed
+- `app/fluent_volume_osd.py`: cached and reused the latest premultiplied BGRA buffer in
+  `FluentLayeredOSD` across fade-in/fade-out frames (updating only `SourceConstantAlpha`)
+  via optional `bgra` parameter on `push_frame()`, keeping all public interfaces compatible.
+
+### Tests
+- `tests/test_osd_geometry.py`: added pixel regression test asserting the card's inner
+  border edges retain solid backing `alpha >= 200` with no low-alpha groove.
+
 ## [1.0.0] - 2026-12-29
 
 First public release.

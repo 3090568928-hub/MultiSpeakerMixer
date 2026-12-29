@@ -183,15 +183,20 @@ def render_osd_rgba(pct: float, muted: bool, scale: float = 1.0):
     sd.rounded_rectangle([card.x1 + 2 * k, card.y1 + 8 * k, card.x2 - 2 * k, card.y2 + 8 * k], radius=rad, fill=(0, 0, 0, 130))
     canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(radius=max(1, int(round(11 * k))))))
 
-    # 2. translucent slate body + hairline rim + inner glass highlight (follows the corner radius)
+    # 2. translucent slate body (keep rim/highlight on an independent layer so ImageDraw
+    # RGBA outlines never overwrite the solid backing alpha with low-alpha grooves)
     body, bd = layer()
     bd.rounded_rectangle([card.x1, card.y1, card.x2, card.y2], radius=rad, fill=COLOR_BODY)
-    hair = max(1, int(round(1.1 * k)))
-    bd.rounded_rectangle([card.x1, card.y1, card.x2, card.y2], radius=rad, outline=COLOR_RIM, width=hair)
-    inset = hair + 1.2 * k
-    bd.rounded_rectangle([card.x1 + inset, card.y1 + inset, card.x2 - inset, card.y2 - inset],
-                         radius=max(1.0, rad - inset), outline=(255, 255, 255, 10), width=hair)
     canvas.alpha_composite(body)
+
+    # 2b. hairline rim + concentric inner glass highlight (follows the corner radius)
+    hair = max(1, int(round(1.1 * k)))
+    inset = hair + 1.2 * k
+    rim, rd = layer()
+    rd.rounded_rectangle([card.x1, card.y1, card.x2, card.y2], radius=rad, outline=COLOR_RIM, width=hair)
+    rd.rounded_rectangle([card.x1 + inset, card.y1 + inset, card.x2 - inset, card.y2 - inset],
+                         radius=max(1.0, rad - inset), outline=(255, 255, 255, 10), width=hair)
+    canvas.alpha_composite(rim)
 
     fg, d = layer()
     # 3. hollow thin-line speaker glyph (24-unit Lucide grid)
@@ -246,7 +251,8 @@ def render_osd_rgba(pct: float, muted: bool, scale: float = 1.0):
     d.text((L.text_right * S - tw, card.cy - tht / 2 - bbox[1]), L.text, font=font, fill=L.text_color)
 
     canvas.alpha_composite(fg)
-    return canvas.resize((L.canvas_w, L.canvas_h), Image.Resampling.LANCZOS)
+    # Downscale in premultiplied RGBa space to avoid dark fringes on anti-aliased edges
+    return canvas.convert("RGBa").resize((L.canvas_w, L.canvas_h), Image.Resampling.LANCZOS).convert("RGBA")
 
 
 def premultiplied_bgra(img) -> bytes:
@@ -361,6 +367,7 @@ if sys.platform == "win32":
             self.dpi_scale = self._dpi_scale()
             self._visible, self._alpha, self._target, self._hide_at = False, 0, 0, 0.0
             self._img = None
+            self._bgra: bytes | None = None
             self.queue: "queue.Queue[tuple[float, bool]]" = queue.Queue()
             wc = WNDCLASSEXW()
             wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
@@ -381,11 +388,11 @@ if sys.platform == "win32":
             finally:
                 user32.ReleaseDC(None, hdc)
 
-        def push_frame(self, img, alpha: int) -> None:
+        def push_frame(self, img, alpha: int, bgra: bytes | None = None) -> None:
             w, h = img.size
             sw, sh = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
             x, y = (sw - w) // 2, int(sh * self.y_ratio) - h // 2
-            data = premultiplied_bgra(img)
+            data = bgra if bgra is not None else premultiplied_bgra(img)
             hdc_screen = user32.GetDC(None)
             hdc_mem = gdi32.CreateCompatibleDC(hdc_screen)
             bmi = BITMAPINFOHEADER(ctypes.sizeof(BITMAPINFOHEADER), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)  # top-down
@@ -411,10 +418,11 @@ if sys.platform == "win32":
 
         def show(self, pct: float, muted: bool) -> None:
             self._img = render_osd_rgba(pct, muted, self.dpi_scale)
+            self._bgra = premultiplied_bgra(self._img)
             self._target = 255
             self._hide_at = time.time() + self.hide_after_s
             self._alpha = max(self._alpha, SHOW_FLOOR)
-            self.push_frame(self._img, self._alpha)
+            self.push_frame(self._img, self._alpha, self._bgra)
 
         def run_forever(self) -> None:
             msg = wintypes.MSG()
@@ -435,7 +443,7 @@ if sys.platform == "win32":
                         self._target = 0
                     if self._alpha != self._target:
                         self._alpha = next_alpha(self._alpha, self._target)
-                        self.push_frame(self._img, self._alpha)
+                        self.push_frame(self._img, self._alpha, self._bgra)
                 time.sleep(0.016 if (self._alpha != self._target or self._visible) else 0.04)
 
 

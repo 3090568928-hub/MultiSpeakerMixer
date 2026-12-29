@@ -91,6 +91,23 @@ class OsdGeometryTests(unittest.TestCase):
         data = osd.premultiplied_bgra(img)
         self.assertEqual(len(data), 392 * 112 * 4)
 
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "Pillow not installed (optional runtime dependency)")
+    def test_card_inner_border_has_no_transparent_groove(self):
+        img = osd.render_osd_rgba(64, False, 1.0)
+        L = osd.osd_layout(64, False, 1.0)
+        alpha = img.getchannel("A")
+        mid_x, mid_y = int(round(L.card.cx)), int(round(L.card.cy))
+        x1, y1, x2, y2 = int(round(L.card.x1)), int(round(L.card.y1)), int(round(L.card.x2)), int(round(L.card.y2))
+        samples = (
+            [(x, mid_y) for x in range(x1, x1 + 6)]
+            + [(x, mid_y) for x in range(x2 - 5, x2)]
+            + [(mid_x, y) for y in range(y1, y1 + 6)]
+            + [(mid_x, y) for y in range(y2 - 5, y2)]
+        )
+        for px, py in samples:
+            with self.subTest(px=px, py=py):
+                self.assertGreaterEqual(alpha.getpixel((px, py)), 200)
+
 
 if __name__ == "__main__":
     unittest.main()
